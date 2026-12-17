@@ -1,0 +1,125 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "No superstable window fits in a 5 × 5 square in Conway's Game of Life"
+  description: >-
+    A superstable window contains a live cell and must return at the same
+    coordinates at a positive time for every initial exterior. We exclude
+    every window contained in a translate of a 5 × 5 square on the integer
+    lattice. For each of the 33,554,432 fillings, some choice of cells in a
+    two-cell margin, with all more distant cells dead, makes the whole board
+    empty by generation five. The bounds for 4 × 4 and 4 × 5 are three and
+    four generations. For any window inside a translated 5 × 5 square with
+    a nonempty prescribed live set, there is also a matching extension
+    supported in a 17 × 17 square that never returns. The exclusion
+    extends to finitely many 5 × 5 squares covering the live set when their
+    origins have pairwise maximum-norm distance at least 19 and their outer
+    two-cell margins avoid the window. This computational lower bound leaves
+    the general existence question in MathOverflow 132687 open.
+  authors: ["Samuel De Queiroz"]
+  responsible_maintainers: ["Samuel De Queiroz"]
+  license: "Apache-2.0"
+
+classification:
+  arxiv: ["math.DS", "cs.DM"]
+  msc2020: ["37B15", "68Q80"]
+
+sources:
+  - title: "Life 5 × 5, MathOverflow 132687"
+    authors: ["Samuel De Queiroz"]
+    type: other
+    location: "RAPPORT_LIFE_COMPRESS.txt, 17 December 2026, local revision 84a5ca8dd5843efb60c0e2288c9c1c778ff6c338"
+    relationship: formalizes
+    note: >-
+      The author's local report describes the box bounds and the compressed
+      certificate method. This port uses the accompanying Lean proofs.
+      The report and the prior revision have no known public permalink.
+  - title: "MathOverflow 132687, Question 1 on superstable patterns in the Game of Life"
+    authors: ["Joel David Hamkins"]
+    type: "web discussion"
+    id: "https://mathoverflow.net/questions/132687"
+    relationship: background
+    note: "The question supplies the return condition. This project proves a size restriction only."
+
+related_formalizations:
+  - id: "https://github.com/google-deepmind/formal-conjectures/blob/e7cc25ef7907e85531f9d50f775cf9f341359c46/FormalConjectures/Mathoverflow/132687.lean"
+    relationship: builds-on
+    note: "Source of the eight definitions and four lemmas for finite evolution and the empty board."
+  - id: "84a5ca8dd5843efb60c0e2288c9c1c778ff6c338"
+    relationship: adapts
+    note: >-
+      Local Lean 4.34.1 development in fc3. The six public signatures come
+      from AuditFC3LifeBox.lean. This repository contains the full proofs
+      needed for these signatures and the compressed generator.
+
+status:
+  scope: >-
+    The six compared statements are proved on the full integer lattice.
+    The existence of a superstable pattern on an unrestricted finite window
+    remains open. Counts refer to Solution and its proof modules.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: []
+
+automation:
+  methods:
+    - method: agent
+      tool_setup: >-
+        OpenAI Codex assisted with the Lean and Mathlib 4.35.0 port,
+        extraction of source definitions, packaging, documentation and local
+        verification. The supplied report does not specify the models involved
+        in the earlier development.
+      prompting_notes: >-
+        Preserve the finite-window claims, test the search with and without
+        precompilation, and check the statement and proof independently.
+  notes: >-
+    LifeSearch is an untrusted deterministic search oracle. Only its natural
+    number witnesses enter the certificates. LifeCalc reconstructs the
+    interior and Lean checks each batch by decide +kernel. The formal proof
+    transfers the calculation to the entire lattice.
+
+fidelity:
+  divergences: >-
+    The eight model definitions agree textually with the pinned source.
+    The port imports Mathlib directly and drops classification attributes.
+    The advertised statements concern bounded or separated windows. They
+    do not decide the unrestricted question. The six deliberate proof holes
+    are confined to the separate Challenge module.
+
+review:
+  status: "self-assessed"
+  notes: >-
+    Local checks cover textual alignment, compilation, kernel replay and
+    dependencies on the standard axioms. No independent human review or literature search
+    for priority is claimed. Novelty is unknown.
+
+alignment:
+  namespace: "Mathoverflow132687"
+  statements:
+    - source: "AuditFC3LifeBox.lean, audit_no_superstable_in_box55"
+      lean: "Mathoverflow132687.no_superstable_in_box55"
+      module: "Solution"
+      status: proved
+    - source: "AuditFC3LifeBox.lean, audit_extinction_box55"
+      lean: "Mathoverflow132687.extinction_box55"
+      module: "Solution"
+      status: proved
+    - source: "AuditFC3LifeBox.lean, audit_extinction_box44"
+      lean: "Mathoverflow132687.extinction_box44"
+      module: "Solution"
+      status: proved
+    - source: "AuditFC3LifeBox.lean, audit_extinction_box45"
+      lean: "Mathoverflow132687.extinction_box45"
+      module: "Solution"
+      status: proved
+    - source: "AuditFC3LifeBox.lean, audit_finite_attack_box55"
+      lean: "Mathoverflow132687.finite_attack_box55"
+      module: "Solution"
+      status: proved
+    - source: "AuditFC3LifeBox.lean, audit_no_superstable_separated"
+      lean: "Mathoverflow132687.no_superstable_separated"
+      module: "Solution"
+      status: proved
+
+acknowledgements: "The Formal Conjectures Authors, the Lean community and Mathlib contributors."

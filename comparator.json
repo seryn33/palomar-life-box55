@@ -1,0 +1,17 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "Mathoverflow132687.no_superstable_in_box55",
+    "Mathoverflow132687.extinction_box55",
+    "Mathoverflow132687.extinction_box44",
+    "Mathoverflow132687.extinction_box45",
+    "Mathoverflow132687.finite_attack_box55",
+    "Mathoverflow132687.no_superstable_separated"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ]
+}

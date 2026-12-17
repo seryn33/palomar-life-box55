@@ -1,0 +1,22 @@
+Superstable windows in Conway's Game of Life
+Copyright 2026 Samuel De Queiroz (Prompt ID)
+
+The small-window proofs and the compressed certificate generator are
+adapted from the author's local Lean 4.34.1 development, revision
+84a5ca8dd5843efb60c0e2288c9c1c778ff6c338, under Apache 2.0.
+The port selects the results on finite boxes, abridges Life_reduction,
+and restates six audit declarations for the two Palomar modules.
+OpenAI Codex assisted with the port, documentation and verification.
+
+Copyright 2026 The Formal Conjectures Authors.
+Under the Apache License, Version 2.0
+https://github.com/google-deepmind/formal-conjectures/blob/e7cc25ef7907e85531f9d50f775cf9f341359c46/FormalConjectures/Mathoverflow/132687.lean
+
+Challenge.lean and LifeDefs.lean reproduce the eight definitions of
+the model. LifeFinite.lean reproduces the four lemmas about finite
+evolution and the empty board. The imports and module layout have
+changed. The source-specific attributes, the unrestricted existence
+question and the examples are omitted.
+
+The underlying question is due to Joel David Hamkins.
+https://mathoverflow.net/questions/132687
