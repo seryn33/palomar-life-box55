@@ -16,7 +16,11 @@ limitations under the License.
 -/
 module
 
-public import Mathlib
+public import Mathlib.Algebra.BigOperators.Group.Finset.Piecewise
+public import Mathlib.Data.Finset.Max
+public import Mathlib.Data.Int.Interval
+public import Mathlib.Dynamics.FixedPoints.Basic
+public import Mathlib.Tactic.IntervalCases
 
 /-!
 # Superstability in Conway's Game of Life

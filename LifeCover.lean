@@ -27,20 +27,18 @@ public section
 namespace FC3LifeBox
 
 private theorem toCovers {n m t k b : ℕ}
-    (h : Certified n m t k b (fun x y => x*m+y)) : Covers n m t (b * 2 ^ k) (2 ^ k) :=
-  h.elim (check_sound n m t k b)
+    (h : Checked n m t k b (fun x y => x*m+y)) : Covers n m t (b * 2 ^ k) (2 ^ k) := by
+  intro a hlo hhi
+  obtain ⟨d,q,i,hi,he,halo,hc⟩ := h (a - b * 2 ^ k) (by omega)
+  exact check_sound n m t d q halo hc a (by omega) (by omega)
 
 theorem covers44 : Covers 4 4 3 0 65536 :=
   toCovers cert44
 
 theorem covers45 : Covers 4 5 4 0 1048576 :=
-  Covers.join
-    (Covers.join (Covers.join (toCovers cert45_0) (toCovers cert45_1))
-      (Covers.join (toCovers cert45_2) (toCovers cert45_3)))
-    (Covers.join (Covers.join (toCovers cert45_4) (toCovers cert45_5))
-      (Covers.join (toCovers cert45_6) (toCovers cert45_7)))
+  toCovers cert45
 
 theorem covers55 : Covers 5 5 5 0 33554432 :=
-  from_reps fun b hb => (cert55 b hb).elim (check_key b)
+  from_reps fun b hb => check_key b (cert55 b hb)
 
 end FC3LifeBox

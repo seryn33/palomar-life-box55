@@ -25,9 +25,9 @@ public import LifeSpread
 
 In batch `b`, lane `j` is the filling with index `b * 2^k + j`. The checker supplies
 all interior columns using the bit numbering `pos`. The certificate gives arbitrary
-columns for a two-cell margin. For extinction at time `t`, the packing has an additional `2*t` cells of
-zero padding on each side. This pays for both outward propagation and the backward
-cones of all potentially live output cells.
+columns for a two-cell margin. The simulation uses two extra cells of
+zero padding on each side for one step. The checker verifies confinement after
+each tick, so the same padding can be reused throughout.
 -/
 
 @[expose] public section
@@ -81,35 +81,110 @@ theorem lane_grid (n m s w j : ℕ) (v : Cell) (f : ℕ → ℕ → ℕ)
       show (v.2-2-s+y-v.2+2).toNat = y-s by omega]
   exact Bool.eq_iff_iff.mpr (by simp)
 
+private theorem extended_lane (n m j : ℕ) (v : Cell) (f : ℕ → ℕ → ℕ) :
+    lane (max n 5) (max m 5) j v (restrictTo n m f) = lane n m j v f := by
+  funext p
+  by_cases h : inside n m v p
+  · have h' : inside (max n 5) (max m 5) v p := by unfold inside at *; omega
+    unfold lane restrictTo
+    rw [ite_eq_left (by unfold inside at h; omega)]
+    simp [h, h']
+  · by_cases h' : inside (max n 5) (max m 5) v p
+    · unfold lane restrictTo
+      rw [ite_eq_right (by unfold inside at h h'; omega)]
+      simp [h]
+    · simp [lane, h, h']
+
+private theorem confined_sound {n m w j p : ℕ} {v : Cell} {b : Board} (t : ℕ) (hj : j < w)
+    (hs : ∀ a : Cell, b a = true → inside n m v a)
+    (hp : ∀ x y : ℕ, x < n+4+4 → y < m+4+4 →
+      readBit w ((m+4+4)*w) j p x y = b (v.1-2-2+x, v.2-2-2+y))
+    (h : confined w ((m+4+4)*w) (grid 2 w (n+4) (m+4) (fun _ _ => mask w)) p t = true) :
+    step^[t] b = boardOf ∅ := by
+  let d := (m+4+4)*w
+  induction t generalizing p b with
+  | zero =>
+    rw [confined] at h
+    have hz : p = 0 := eq_of_beq h
+    subst p
+    rw [Function.iterate_zero_apply]
+    funext a
+    simp only [boardOf, Finset.notMem_empty, decide_false]
+    apply Bool.eq_false_iff.mpr
+    intro ha
+    have hb := hs a ha
+    unfold inside at hb
+    let x := (a.1-v.1+4).toNat
+    let y := (a.2-v.2+4).toNat
+    have e : (v.1-2-2+x, v.2-2-2+y) = a := by
+      apply Prod.ext <;> dsimp [x, y] <;> omega
+    specialize hp x y (by unfold x; omega) (by unfold y; omega)
+    simp [e, ha, readBit] at hp
+  | succ t ih =>
+    let q := pulse w d p <<< (d+w)
+    rw [confined, Bool.and_eq_true] at h
+    have hq : q &&& grid 2 w (n+4) (m+4) (fun _ _ => mask w) = q := eq_of_beq h.1
+    have hmask (x y : ℕ) (hy : y < m+4+4) (hqxy : readBit w d j q x y = true) :
+        2 ≤ x ∧ x < 2+(n+4) ∧ 2 ≤ y ∧ y < 2+(m+4) := by
+      have hh := congrArg (fun z => readBit w d j z x y) hq
+      change readBit w d j (q &&& _) x y = readBit w d j q x y at hh
+      unfold readBit at hh hqxy
+      rw [Nat.testBit_and, hqxy, Bool.true_and] at hh
+      rw [← readBit, grid_bit 2 w (n+4) (m+4) _ x y j hy hj] at hh
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hh
+      exact ⟨hh.1.1.1, hh.1.1.2, hh.1.2⟩
+    have he (x y : ℕ) (hx : x+2 < n+4+4) (hy : y+2 < m+4+4) :
+        readBit w d j q (x+1) (y+1) = step b (v.1-2-2+x+1, v.2-2-2+y+1) := by
+      have ht : readBit w d j (pulse w d p) x y =
+          step b (v.1-2-2+x+1, v.2-2-2+y+1) := by
+        exact pulse_step hp x y hx hy
+      rw [← ht]
+      unfold q readBit
+      rw [Nat.testBit_shiftLeft, show (x+1)*d+((y+1)*w+j) = d+w+(x*d+(y*w+j)) by
+        rw [Nat.succ_mul, Nat.succ_mul]; omega]
+      simp
+    have hs' (a : Cell) (ha : step b a = true) : inside n m v a := by
+      obtain ⟨r, hr, h1, h2, h3, h4⟩ := neighbour ha
+      have hb := hs r hr
+      unfold inside at hb ⊢
+      let x := (a.1-v.1+3).toNat
+      let y := (a.2-v.2+3).toNat
+      have e : (v.1-2-2+x+1, v.2-2-2+y+1) = a := by
+        apply Prod.ext <;> dsimp [x, y] <;> omega
+      specialize he x y (by unfold x; omega) (by unfold y; omega)
+      rw [e, ha] at he
+      have := hmask (x+1) (y+1) (by unfold y; omega) he
+      unfold x y at this
+      omega
+    rw [Function.iterate_succ_apply]
+    refine ih hs' ?_ h.2
+    intro x y hx hy
+    by_cases hr : 1 ≤ x ∧ x+1 < n+4+4 ∧ 1 ≤ y ∧ y+1 < m+4+4
+    · obtain ⟨x, rfl⟩ := Nat.exists_eq_add_of_le' hr.1
+      obtain ⟨y, rfl⟩ := Nat.exists_eq_add_of_le' hr.2.2.1
+      have := he x y (by omega) (by omega)
+      simpa only [q, d, Nat.cast_add, Nat.cast_one, add_assoc] using this
+    · apply Bool.eq_iff_iff.mpr
+      constructor
+      · intro hxy
+        have := hmask x y hy hxy
+        omega
+      · intro hxy
+        have hinside := hs' _ hxy
+        unfold inside at hinside
+        dsimp at hinside
+        omega
+
 /-- Every checked lane dies on the full integer lattice. -/
 theorem lane_extinct {n m t k b : ℕ} {pos : ℕ → ℕ → ℕ} {halo : Halo}
     (h : check n m t k b pos halo = true)
     (v : Cell) (j : ℕ) (hj : j < 2 ^ k) :
     step^[t] (lane n m j v (fill n m k b pos halo)) = boardOf ∅ := by
-  let f := fill n m k b pos halo
-  let u := v.1 - 2 - (↑(2*t) : ℤ)
-  let r := v.2 - 2 - (↑(2*t) : ℤ)
-  have he := simulate_bit (rows := n+4+2*(2*t)) (u := u) (v := r)
-    (fun x y _ hy => lane_grid n m (2*t) (2^k) j v f x y hy hj) t
-  have hz : simulate (2 ^ k) ((m+4+2*(2*t))*(2^k))
-      (grid (2*t) (2^k) (n+4) (m+4) f) t = 0 := eq_of_beq h
-  rw [hz] at he
-  funext p
-  apply Bool.eq_iff_iff.mpr
-  simp only [boardOf, Finset.notMem_empty, decide_false, Bool.false_eq_true, iff_false]
-  intro hp
-  have hb := spread (n := n) (m := m) (v := v)
-    (fun q hq => lane_support q hq) t p hp
-  let x := (p.1-u-t).toNat
-  let y := (p.2-r-t).toNat
-  have hx : x+2*t < n+4+2*(2*t) := by unfold x u; omega
-  have hy : y+2*t < m+4+2*(2*t) := by unfold y r; omega
-  have ep : (u+x+t,r+y+t) = p := by
-    apply Prod.ext <;> dsimp [x, y, u, r] <;> omega
-  specialize he x y hx hy
-  rw [ep] at he
-  change step^[t] (lane n m j v f) p = true at hp
-  simp [readBit, hp] at he
+  rw [← extended_lane]
+  let f := restrictTo n m (fill n m k b pos halo)
+  exact confined_sound (n := max n 5) (m := max m 5) (v := v) (p := grid 2 (2^k)
+      (max n 5 + 4) (max m 5 + 4) f) t hj (fun _ => lane_support _)
+    (fun x y _ hy => lane_grid (max n 5) (max m 5) 2 (2^k) j v f x y hy hj) h
 
 /-- An interval of filling indices has finite, uniformly short-lived extensions. -/
 def Covers (n m t lo len : ℕ) : Prop :=
@@ -128,12 +203,5 @@ theorem check_sound (n m t k b : ℕ) (halo : Halo)
     lane_extinct h v j hj⟩
   intro x y hx hy
   rw [lane_start _ _ _ _ _ _ _ _ hj x y hx hy, show b * 2 ^ k + j = a by unfold j; omega]
-
-theorem Covers.join {n m t lo len len' : ℕ} (h : Covers n m t lo len)
-    (h' : Covers n m t (lo + len) len') : Covers n m t lo (len + len') := by
-  intro a hlo hhi
-  by_cases ha : a < lo + len
-  · exact h a hlo ha
-  · exact h' a (by omega) (by omega)
 
 end FC3LifeBox

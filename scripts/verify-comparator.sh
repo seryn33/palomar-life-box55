@@ -48,8 +48,7 @@ if "external_kernels" in config:
 config.pop("enable_nanoda", None)
 config["external_kernels"] = {
     "nanoda": [f"{prefix}/bin/nanoda_bin"],
-    # Checking several large packed certificates at once can exhaust memory.
-    "con-ron": [f"{prefix}/bin/con-ron", "--jobs=2", "--progress=1000"],
+    "con-ron": [f"{prefix}/bin/con-ron", "--progress=1000"],
 }
 pathlib.Path(destination).write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
 PY

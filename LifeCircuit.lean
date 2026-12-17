@@ -34,7 +34,7 @@ theorem gate_bit (a b c d e f g h i j : ℕ) :
       FC3Life.cell (FC3Life.weight (a.testBit j, b.testBit j, c.testBit j))
         (d.testBit j, e.testBit j, f.testBit j)
         (FC3Life.weight (g.testBit j, h.testBit j, i.testBit j)) := by
-  simp only [gate, Nat.testBit_xor, Nat.testBit_and, Nat.testBit_or]
+  simp only [gate, combine, Nat.testBit_xor, Nat.testBit_and, Nat.testBit_or]
   generalize a.testBit j = A, b.testBit j = B, c.testBit j = C, d.testBit j = D,
     e.testBit j = E, f.testBit j = F, g.testBit j = G, h.testBit j = H, i.testBit j = I
   revert A B C D E F G H I

@@ -52,14 +52,15 @@ private theorem recover (f : ℕ → ℕ → Bool) (x y : ℕ) (hx : x < 5) (hy 
 
 def KeyCovers (b : ℕ) : Prop := ∀ f : ℕ → ℕ → Bool, key55 f = b → Goal55 f
 
-theorem check_key (b : ℕ) (halo : Halo) (h : check 5 5 5 17 b pos55 halo = true) :
+theorem check_key (b : ℕ) (h : Checked 5 5 5 17 b pos55) :
     KeyCovers b := by
   intro f hf v
   obtain ⟨j, hj, he⟩ := exists_bits (remaining f) 17
-  refine ⟨lane 5 5 j v (fill 5 5 17 b pos55 halo), ?_, fun _ => lane_support _,
-    lane_extinct h v j hj⟩
+  obtain ⟨d,q,i,hi,heq,halo,hc⟩ := h j hj
+  refine ⟨lane 5 5 i v (fill 5 5 d q pos55 halo), ?_, fun _ => lane_support _,
+    lane_extinct hc v i hi⟩
   intro x y hx hy
-  rw [lane_start _ _ _ _ _ _ _ _ hj x y hx hy, Nat.mul_comm, Nat.testBit_two_pow_mul_add _ hj]
+  rw [lane_start _ _ _ _ _ _ _ _ hi x y hx hy, heq, Nat.mul_comm, Nat.testBit_two_pow_mul_add _ hj]
   rw [← hf]
   convert recover f x y hx hy using 1
   split

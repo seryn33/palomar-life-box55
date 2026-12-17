@@ -138,6 +138,9 @@ theorem cause {b : Board} {p : Cell} (hp : step b p = true) :
   split
   · rw [Finset.card_insert_of_notMem h0']
     omega
-  · grind
+  · rename_i h
+    rcases hn with he | ⟨_, he⟩
+    · exact le_of_eq he.symm
+    · exact (h he).elim
 
 end FC3Life

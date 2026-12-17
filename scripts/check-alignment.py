@@ -20,6 +20,16 @@ DEFINITIONS = (
      "3ad1e2e61ed4ee4eb84b3aa833e4ee2483772c3399f633884ae136858c9d4fb2"),
 )
 
+# The statement keeps the full Mathlib import. The proof imports just the
+# required modules. Pin the whole statement as well as both definition blocks.
+CHALLENGE_SHA256 = "f001ea614664713a11e03b1f3a489cab986eadb2b03aa192a68c39569fd8c51b"
+PROOF_IMPORTS = """public import Mathlib.Algebra.BigOperators.Group.Finset.Piecewise
+public import Mathlib.Data.Finset.Max
+public import Mathlib.Data.Int.Interval
+public import Mathlib.Dynamics.FixedPoints.Basic
+public import Mathlib.Tactic.IntervalCases
+"""
+
 # fc3/AuditFC3LifeBox.lean, 84a5ca8dd5843efb60c0e2288c9c1c778ff6c338.
 # Each digest covers the original "theorem audit_..." through " :=\n".
 AUDIT = {
@@ -42,8 +52,11 @@ def excerpt(text, start, stop):
 
 def check_definitions(challenge, upstream):
     definitions = (ROOT / "LifeDefs.lean").read_text(encoding="utf-8")
-    if not challenge.startswith(definitions + "\n"):
-        raise ValueError("Challenge must begin with the complete LifeDefs source")
+    if sha256((ROOT / "Challenge.lean").read_bytes()).hexdigest() != CHALLENGE_SHA256:
+        raise ValueError("Challenge.lean differs from 26091dc")
+    prefix = definitions.replace(PROOF_IMPORTS, "public import Mathlib\n", 1)
+    if definitions.count(PROOF_IMPORTS) != 1 or not challenge.startswith(prefix + "\n"):
+        raise ValueError("Challenge and LifeDefs differ beyond the pinned imports")
     names = re.findall(r"^(?:abbrev|def) (\w+)", challenge, re.MULTILINE)
     if names != ["Cell", "Board", "offsets", "step", "boardOf", "finiteStep",
                  "Matches", "IsSuperstable"]:
@@ -56,7 +69,7 @@ def check_definitions(challenge, upstream):
             raise ValueError(f"Definition block beginning {start!r} differs from e7cc25ef")
         if upstream is not None and block != excerpt(upstream, start, stop):
             raise ValueError(f"Definition block beginning {start!r} differs from supplied source")
-    return challenge[len(definitions):]
+    return challenge[len(prefix):]
 
 
 def headers(text, module):

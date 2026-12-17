@@ -27,18 +27,10 @@ LifeKey. The kernel can replay all the closed calculations without Mathlib.
 
 namespace FC3LifeBox
 
-/-- B3/S23 applied independently at every bit, with no bound on the number of bits.
+/-- B3/S23 applied to the parity bits and carries of two triples and a pair.
 The neighbour count is the low bit plus twice the sum of four carries. It belongs to
 {2, 3} exactly when one carry is set. The low bit then distinguishes birth from survival. -/
-def gate (a b c d e f g h i : Nat) : Nat :=
-  let ab := a ^^^ b
-  let left := ab ^^^ c
-  let c₁ := (a &&& b) ||| (ab &&& c)
-  let gh := g ^^^ h
-  let right := gh ^^^ i
-  let c₂ := (g &&& h) ||| (gh &&& i)
-  let mid := d ^^^ f
-  let c₃ := d &&& f
+def combine (left c₁ mid c₃ e right c₂ : Nat) : Nat :=
   let lr := left ^^^ right
   let low := lr ^^^ mid
   let c₄ := (left &&& right) ||| (lr &&& mid)
@@ -46,6 +38,10 @@ def gate (a b c d e f g h i : Nat) : Nat :=
   let pair := (c₁ &&& c₂) ||| (c₃ &&& c₄)
   let candidate := odd &&& (low ||| e)
   candidate ^^^ (candidate &&& pair)
+
+def gate (a b c d e f g h i : Nat) : Nat :=
+  combine (a ^^^ c ^^^ b) ((a &&& c) ||| ((a ^^^ c) &&& b)) (d ^^^ f) (d &&& f) e
+    (g ^^^ i ^^^ h) ((g &&& i) ||| ((g ^^^ i) &&& h))
 
 /-- The low `w` bits, constructed with one shift even for multi-million-bit widths. -/
 def mask (w : Nat) : Nat := (1 <<< w) - 1
@@ -80,14 +76,17 @@ def grid (s w n m : Nat) (f : Nat → Nat → Nat) :=
 
 def readBit (w d j p x y : Nat) := p.testBit (x*d+(y*w+j))
 
+/-- Compute the parity and carry of a pair and of a triple once for the
+whole grid, then align them by shifts. -/
 def pulse (w d p : Nat) : Nat :=
-  gate p (p >>> w) (p >>> (2*w))
-    (p >>> d) (p >>> (d+w)) (p >>> (d+2*w))
-    (p >>> (2*d)) (p >>> (2*d+w)) (p >>> (2*d+2*w))
-
-def simulate (w d p : Nat) : Nat → Nat
-  | 0 => p
-  | t+1 => pulse w d (simulate w d p t)
+  let center := p >>> w
+  let far := p >>> (2*w)
+  let pair := p ^^^ far
+  let both := p &&& far
+  let parity := pair ^^^ center
+  let carry := both ||| (pair &&& center)
+  combine parity carry (pair >>> d) (both >>> d) (p >>> (d+w))
+    (parity >>> (2*d)) (carry >>> (2*d))
 
 abbrev Halo := List (List Nat)
 
@@ -98,10 +97,27 @@ def fill (n m k b : Nat) (pos : Nat → Nat → Nat) (halo : Halo) (x y : Nat) :
   else
     ((halo[x]?).getD [])[y]?.getD 0
 
+/-- The extra guard cells allow a full tick, including possible births just
+outside the allowed region. Restore the original alignment and reject any such
+birth before proceeding. -/
+def confined (w d allowed p : Nat) : Nat → Bool
+  | 0 => p == 0
+  | t+1 =>
+    let q := pulse w d p <<< (d+w)
+    (q &&& allowed == q) && confined w d allowed q t
+
+/-- Only use words of the supplied margin, even when the working rectangle
+is larger. The search works inside a nine-by-nine square in all three cases. -/
+def restrictTo (n m : Nat) (f : Nat → Nat → Nat) (x y : Nat) : Nat :=
+  if x < n+4 ∧ y < m+4 then f x y else 0
+
 def check (n m t k b : Nat) (pos : Nat → Nat → Nat) (halo : Halo) : Bool :=
   let w := 2 ^ k
-  let d := (m+4+2*(2*t))*w
-  simulate w d (grid (2*t) w (n+4) (m+4) (fill n m k b pos halo)) t == 0
+  let rows := max n 5 + 4
+  let cols := max m 5 + 4
+  let allowed := grid 2 w rows cols (fun _ _ => mask w)
+  let p := grid 2 w rows cols (restrictTo n m (fill n m k b pos halo))
+  confined w ((cols+4)*w) allowed p t
 
 /-- At each site in lexicographic order, the bit position in a batch index.
 Positions 17 to 24 carry the eight bits of the orbit key. -/
@@ -119,5 +135,29 @@ def reps55 : List Nat :=
 /-- For a closed batch the only information supplied by search is the halo. -/
 def Certified (n m t k b : Nat) (pos : Nat → Nat → Nat) : Prop :=
   ∃ halo : Halo, check n m t k b pos halo = true
+
+/-- For every lane of a block, a checked panel containing that lane. -/
+def Checked (n m t k b : Nat) (pos : Nat → Nat → Nat) : Prop :=
+  ∀ j < 2 ^ k, ∃ d q i : Nat, i < 2 ^ d ∧ q * 2 ^ d + i = b * 2 ^ k + j ∧
+    Certified n m t d q pos
+
+theorem Checked.leaf {n m t k b : Nat} {pos : Nat → Nat → Nat}
+    (h : Certified n m t k b pos) : Checked n m t k b pos :=
+  fun j hj => ⟨k, b, j, hj, rfl, h⟩
+
+theorem Checked.join {n m t k b : Nat} {pos : Nat → Nat → Nat}
+    (lo : Checked n m t k (2*b) pos) (hi : Checked n m t k (2*b+1) pos) :
+    Checked n m t (k+1) b pos := by
+  intro j hj
+  rw [Nat.pow_succ] at hj
+  by_cases h : j < 2 ^ k
+  · obtain ⟨d,q,i,h₁,h₂,h₃⟩ := lo j h
+    refine ⟨d,q,i,h₁,h₂.trans ?_,h₃⟩
+    rw [Nat.pow_succ, Nat.mul_assoc, Nat.mul_comm 2 (b * _), Nat.mul_assoc]
+  · obtain ⟨d,q,i,h₁,h₂,h₃⟩ := hi (j - 2 ^ k) (by omega)
+    refine ⟨d,q,i,h₁,h₂.trans ?_,h₃⟩
+    rw [Nat.pow_succ, Nat.add_mul, Nat.one_mul, Nat.mul_assoc, Nat.mul_comm 2 (b * _),
+      Nat.mul_assoc]
+    omega
 
 end FC3LifeBox

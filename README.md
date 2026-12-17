@@ -67,25 +67,37 @@ to those sites reduce to 43 representatives. Each representative leaves
 directly and transports the result to all 2²⁵ fillings by symmetry.
 The smaller rectangles have their own certificates.
 
-[LifeSearch](LifeSearch.lean) is an **untrusted search oracle**. At elaboration
-time it tries deterministic candidate margins. Only the resulting natural
-numbers enter the certificates. [LifeWitness](LifeWitness.lean) assembles
-the words from pieces of at most 4,096 bits, with resource checks between
-searches. [LifeCalc](LifeCalc.lean) reconstructs the interior independently.
-[LifeData](LifeData.lean) verifies each batch by `decide +kernel`. A wrong
-margin that leaves a cell alive cannot prove the required equality.
+[LifeData](LifeData.lean) splits each 5 × 5 representative into four panels
+of 32,768 fillings. The smaller rectangles use 2 and 32 panels respectively.
+Each of the 206 panels has its own proof by `decide +kernel`. The two children
+of a block with index `b` have indices `2*b` and `2*b+1`. The proof of
+`Checked.join` recovers the original filling index in either half.
 
-One bit position in each packed word represents one filling. The proof of
-[LifePacked](LifePacked.lean) justifies the bit operations, including the
-low-bit mask used for truncation. [LifePanel](LifePanel.lean) proves that the
-calculation covers every cell that could be alive on the infinite plane.
-[LifeFinite](LifeFinite.lean) relates this evolution to `finiteStep`.
+[LifeSearch](LifeSearch.lean) is an **untrusted search oracle**. It first
+tries a common family of one-cell margins. Fourteen bits per filling select
+a trial. If those trials fail, a deterministic search can use both rings,
+and the certificate records the extra live cells for that filling.
+[LifeWitness](LifeWitness.lean) expresses the resulting margins with shifts
+and bit operations on natural numbers, using literals of at most 4,096 bits.
+[LifeCalc](LifeCalc.lean) reconstructs the prescribed interior independently.
+
+One bit position in a word represents one filling. [LifePacked](LifePacked.lean)
+proves that the circuit implements B3/S23. Each tick computes the parity
+and carry of a row once and aligns them with shifts. The working grid has
+13 × 13 cells, with two guard cells on each side of the central 9 × 9.
+After every tick the checker recentres the result and rejects any live bit
+outside that central square. [LifePanel](LifePanel.lean) proves that a live
+cell has a predecessor close enough for this test to detect any escape.
+Thus the same padding can be reused, and the final zero test establishes
+extinction on the entire integer plane. [LifeFinite](LifeFinite.lean) relates
+this evolution to `finiteStep`.
 
 ## Sources and scope
 
 The eight definitions in the Challenge and [LifeDefs](LifeDefs.lean) come from
 [formal-conjectures at e7cc25ef](https://github.com/google-deepmind/formal-conjectures/blob/e7cc25ef7907e85531f9d50f775cf9f341359c46/FormalConjectures/Mathoverflow/132687.lean).
-The port replaces the utility import with Mathlib and omits the upstream
+The Challenge imports Mathlib. LifeDefs imports only the required Mathlib
+modules. The port omits the upstream
 classification attributes, examples and unrestricted existence statement.
 The four lemmas on finite evolution and the empty board are included locally.
 
@@ -106,7 +118,6 @@ Lean and Mathlib are pinned to **v4.35.0**. With the pinned dependencies
 available, run the following from the repository root.
 
 ```sh
-export LEAN_NUM_THREADS=2
 lake --wfail build
 lake build Challenge
 for file in *.lean; do lake env leanchecker -v "${file%.lean}" || exit 1; done
@@ -121,20 +132,22 @@ The separate Challenge produces six expected unfinished-proof warnings.
 The permitted axioms are `propext`, `Classical.choice` and `Quot.sound`.
 [Comparator](comparator.json) checks all six statements and follows the
 bodies of the definitions they use. There are no definition holes.
-The alignment script checks pinned digests. It can also compare the originals
+The alignment script checks the full Challenge digest and allows only the
+listed change of imports in the shared prefix. It checks pinned digests
+for the definitions and theorem statements. It can also compare the originals
 directly with `python3 scripts/check-alignment.py 132687.lean --audit AuditFC3LifeBox.lean`.
 
 Lake precompiles **only LifeSearch**. This requires a working C toolchain
 and permission to load the resulting shared library during elaboration.
 The library is built from source under `.lake`. In a clean build with
 precompilation disabled, the interpreted search exceeded the existing
-2,000,000 heartbeat budget for `cert44` in `LifeData.lean`. Kernel replay
+2,000,000 heartbeat budget on the first 5 × 5 panel tested. Kernel replay
 uses only the resulting proof terms. No generated table or binary is tracked.
 
 On Linux with bubblewrap and the dependency cache available, run
 `scripts/verify-comparator.sh` for a sandboxed check with the toolchain's
-Lean, con-ron and NanoDa. The script limits con-ron to two workers to reduce
-peak memory during certificate replay. Only the temporary configuration names
+Lean, con-ron and NanoDa. The script uses the default con-ron
+worker count. Only the temporary configuration names
 external executables. The [manual preflight](.github/workflows/palomar-preflight.yml)
 calls the pinned Palomar workflow for a responsible author or maintainer.
 Palomar uses its own protected exports and checker versions. A local run
